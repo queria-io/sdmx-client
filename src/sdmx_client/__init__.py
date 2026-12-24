@@ -14,7 +14,7 @@ dataflow, whatever its dimensions, into the same four Parquet files:
 - codes.parquet: dataflow, dimension, code, name (only codes used by the values)
 
 ``series_key`` joins the dimension codes with ``.``. ``convert`` needs DuckDB
-(``pip install "opendata-sdmx[convert]"``).
+(``pip install "sdmx-client[convert]"``).
 """
 
 import csv
@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
-from opendata_sdmx import _http as http
+from sdmx_client import _http as http
 
 STRUCTURE = "{http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure}"
 COMMON = "{http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common}"
@@ -39,7 +39,7 @@ class Source:
     """An SDMX REST endpoint. ``interval`` is the pause between requests in seconds."""
 
     base_url: str
-    user_agent: str = "opendata-sdmx"
+    user_agent: str = "sdmx-client"
     interval: float = 3.0
     language: str = "en"
     data_accept: str = DATA_CSV  # ECB rejects the version parameter; use "text/csv"

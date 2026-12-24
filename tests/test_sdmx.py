@@ -6,7 +6,7 @@ from pathlib import Path
 
 import duckdb
 
-import opendata_sdmx as sdmx
+import sdmx_client as sdmx
 
 STRUCTURE = """<?xml version="1.0"?>
 <m:Structure xmlns:m="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message"

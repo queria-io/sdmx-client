@@ -11,7 +11,7 @@ from typing import TypeVar
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-logger = logging.getLogger("opendata_sdmx")
+logger = logging.getLogger("sdmx_client")
 
 T = TypeVar("T")
 

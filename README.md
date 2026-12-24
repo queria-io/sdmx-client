@@ -1,12 +1,12 @@
-# opendata-sdmx
+# sdmx-client
 
 Read SDMX 2.1 REST APIs (OECD, Eurostat, ECB, ILO, BIS, ...) in Python and turn any dataflow into the same four Parquet files.
 
-Python 3.11 or later. No dependencies; `convert` needs DuckDB (`opendata-sdmx[convert]`).
+Python 3.11 or later. No dependencies; `convert` needs DuckDB (`sdmx-client[convert]`).
 
 ```python
 from pathlib import Path
-import opendata_sdmx as sdmx
+import sdmx_client as sdmx
 
 source = sdmx.Source("https://data-api.ecb.europa.eu/service", data_accept="text/csv")
 flow = next(f for f in sdmx.dataflows(source) if f.id == "EXR")
