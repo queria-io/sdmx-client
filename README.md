@@ -2,6 +2,10 @@
 
 Read SDMX 2.1 REST APIs (OECD, Eurostat, ECB, ILO, BIS, ...) in Python and turn any dataflow into the same four Parquet files.
 
+```bash
+pip install "sdmx-client[convert]"
+```
+
 Python 3.11 or later. No dependencies; `convert` needs DuckDB (`sdmx-client[convert]`).
 
 ```python
@@ -29,6 +33,10 @@ sdmx.convert(Path("exr.csv"), sdmx.structure(source, flow), Path("exr"), flow)
 uv sync
 uv run pytest
 ```
+
+## Release
+
+Raise `version` in `pyproject.toml` with `uv version <version>`, merge it, then publish a GitHub release with that version as the tag (`v0.1.0`). GitHub Actions uploads it to PyPI.
 
 ## License
 
