@@ -14,7 +14,9 @@ STRUCTURE = """<?xml version="1.0"?>
   xmlns:c="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common"><m:Structures>
 <s:Dataflows><s:Dataflow id="PRICES" agencyID="X" version="1.0">
   <c:Name xml:lang="fr">Prix</c:Name><c:Name xml:lang="en">Prices</c:Name>
-  <s:Structure><Ref id="DSD" agencyID="X" version="1.0"/></s:Structure></s:Dataflow></s:Dataflows>
+  <s:Structure><Ref id="DSD" agencyID="X" version="1.0"/></s:Structure></s:Dataflow>
+<s:Dataflow id="OLD" agencyID="X" version="1.0" isExternalReference="true" structureURL="http://archive/dataflow/X/OLD/1.0">
+  <c:Name xml:lang="en">Moved</c:Name></s:Dataflow></s:Dataflows>
 <s:Codelists><s:Codelist id="CL_AREA" agencyID="X" version="1.0">
   <s:Code id="JPN"><c:Name xml:lang="en">Japan</c:Name></s:Code>
   <s:Code id="FRA"><c:Name xml:lang="en">France</c:Name></s:Code></s:Codelist></s:Codelists>
@@ -70,6 +72,9 @@ class SdmxTest(unittest.TestCase):
 
     def rows(self, name):
         return duckdb.connect().execute(f"select * from '{self.out / name}.parquet'").fetchall()
+
+    def test_moved_dataflow_is_not_listed(self):
+        self.assertEqual([f.id for f in sdmx.dataflows(self.source)], ["PRICES"])
 
     def test_structure(self):
         (flow,) = sdmx.dataflows(self.source)

@@ -93,7 +93,11 @@ def _description(element: ET.Element, language: str) -> str:
 
 
 def dataflows(source: Source) -> list[Dataflow]:
-    """List every dataflow of the source, latest versions only."""
+    """List every dataflow of the source, latest versions only.
+
+    Dataflows moved to another API (``isExternalReference``) are left out: this
+    API serves neither their structure nor their values.
+    """
     root = ET.fromstring(source.get("dataflow/all/all/latest", STRUCTURE_XML))
     return [
         Dataflow(
@@ -104,6 +108,7 @@ def dataflows(source: Source) -> list[Dataflow]:
             description=_description(e, source.language),
         )
         for e in root.iter(f"{STRUCTURE}Dataflow")
+        if e.get("isExternalReference") != "true"
     ]
 
 
