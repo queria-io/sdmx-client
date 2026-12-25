@@ -21,6 +21,7 @@ import csv
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from http.client import IncompleteRead
 from pathlib import Path
 from urllib.parse import quote
 
@@ -182,6 +183,20 @@ def structure(source: Source, flow: Dataflow) -> Structure:
     )
 
 
+def _check_last_row(path: Path) -> None:
+    """Raise IncompleteRead, which is retried, when the last row was cut short.
+
+    Some services end a truncated body as a complete response.
+    """
+    with open(path, "rb") as f:
+        header = f.readline()
+        size = f.seek(0, 2)
+        f.seek(max(0, size - (1 << 16)))
+        last = f.read().rpartition(b"\n")[2]
+    if last and last.count(b",") < header.count(b","):
+        raise IncompleteRead(last)
+
+
 def download(source: Source, flow: Dataflow, path: Path, key: str = "all", timeout: float = 1800) -> None:
     """Stream the values of a dataflow to ``path`` as SDMX-CSV.
 
@@ -190,7 +205,14 @@ def download(source: Source, flow: Dataflow, path: Path, key: str = "all", timeo
     url = f"{source.base_url.rstrip('/')}/data/{quote(flow.agency)},{quote(flow.id)},{quote(flow.version)}/{key}"
     path.parent.mkdir(parents=True, exist_ok=True)
     source._wait()
-    http.download(url, path, headers={"Accept": source.data_accept}, user_agent=source.user_agent, timeout=timeout)
+    http.download(
+        url,
+        path,
+        headers={"Accept": source.data_accept},
+        user_agent=source.user_agent,
+        timeout=timeout,
+        check=_check_last_row,
+    )
 
 
 def _quoted(value: str) -> str:
@@ -228,7 +250,10 @@ def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow)
     con = duckdb.connect()
     try:
         con.execute(
-            f"create view rows as select * from read_csv({_quoted(str(csv_path))}, header = true, all_varchar = true)"
+            # Detection reads only the first rows and misses quotes that first appear later.
+            f"""create view rows as select * from read_csv(
+                {_quoted(str(csv_path))}, header = true, all_varchar = true, delim = ',', quote = '"', escape = '"'
+            )"""
         )
         dataflow = _quoted(flow.key)
         invalid = con.execute(

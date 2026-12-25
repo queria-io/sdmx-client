@@ -79,16 +79,19 @@ def fetch(
     return request(Request(url, headers=_headers(user_agent, headers)), lambda r: r.read(), **options)
 
 
-def _save(response, path: Path, chunk_size: int) -> int:
+def _save(response, path: Path, chunk_size: int, check: Callable[[Path], None] | None) -> int:
     """Stream the body to ``path`` and return its size."""
     written = 0
-    with replacing(path) as partial, partial.open("wb") as handle:
-        while block := response.read(chunk_size):
-            handle.write(block)
-            written += len(block)
+    with replacing(path) as partial:
+        with partial.open("wb") as handle:
+            while block := response.read(chunk_size):
+                handle.write(block)
+                written += len(block)
         expected = response.headers.get("Content-Length")
         if expected is not None and written != int(expected):
             raise http.client.IncompleteRead(b"", int(expected) - written)
+        if check:
+            check(partial)
     return written
 
 
@@ -99,14 +102,16 @@ def download(
     headers: dict[str, str] | None = None,
     user_agent: str | None = None,
     chunk_size: int = 1 << 20,
+    check: Callable[[Path], None] | None = None,
     **options,
 ) -> int:
     """Stream ``url`` to ``path`` and return the number of bytes written.
 
-    ``path`` is replaced only once the whole body has arrived.
+    ``path`` is replaced only once the whole body has arrived. ``check`` gets the
+    complete file before that; an ``IncompleteRead`` it raises is retried.
     """
     req = Request(url, headers=_headers(user_agent, headers))
-    return request(req, lambda r: _save(r, path, chunk_size), **options)
+    return request(req, lambda r: _save(r, path, chunk_size, check), **options)
 
 
 @contextlib.contextmanager

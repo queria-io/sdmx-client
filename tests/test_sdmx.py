@@ -3,6 +3,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import duckdb
 
@@ -45,7 +46,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.seen.append((self.path, self.headers["Accept"]))
-        body = (self.server.csv if "/data/" in self.path else STRUCTURE).encode()
+        if "/data/" in self.path:
+            body = (self.server.truncated.pop() if self.server.truncated else self.server.csv).encode()
+        else:
+            body = STRUCTURE.encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -55,7 +59,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 class SdmxTest(unittest.TestCase):
     def setUp(self):
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-        self.server.seen, self.server.csv = [], CSV
+        self.server.seen, self.server.csv, self.server.truncated = [], CSV, []
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -95,6 +99,16 @@ class SdmxTest(unittest.TestCase):
         )
         self.assertEqual(self.rows("series"), [("X:PRICES", "A.JPN", {"FREQ": "A", "AREA": "JPN"}, {"UNIT": "IX"})])
         self.assertEqual(self.rows("codes"), [("X:PRICES", "AREA", "JPN", "Japan"), ("X:PRICES", "FREQ", "A", None)])
+
+    def test_quoted_value_after_many_rows(self):
+        plain = "".join(f"X:PRICES(1.0),A,JPN,{year},1,IX,A,\n" for year in range(1, 30001))
+        self.server.csv = HEADER + plain + 'X:PRICES(1.0),A,FRA,2025,2.5,IX,P,"a, b"\n'
+        self.assertEqual(self.convert(), 30001)
+
+    def test_truncated_row_is_fetched_again(self):
+        self.server.truncated = [CSV[: CSV.index("2025")]]
+        with patch("sdmx_client._http.time.sleep"), self.assertLogs("sdmx_client", "WARNING"):
+            self.assertEqual(self.convert(), 2)
 
     def test_not_numeric_value_stops(self):
         self.server.csv = HEADER + "X:PRICES(1.0),A,JPN,2024,high,IX,A,\n"
