@@ -115,6 +115,18 @@ class SdmxTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not numeric"):
             self.convert()
 
+    def test_columns_named_like_the_output(self):
+        structure = sdmx.Structure([("VALUE", ""), ("E", "")], ["ATTRIBUTES"], ["SERIES_KEY"], {"VALUE": {"7": "Seven"}, "E": {}})
+        self.out.mkdir()
+        header = "VALUE,E,TIME_PERIOD,OBS_VALUE,ATTRIBUTES,SERIES_KEY\n"
+        (self.out / "data.csv").write_text(header + "7,a,2025,2.5,x,y\n7,a,2024,1.5,x,z\n7,a,2026,,x,\n")
+        sdmx.convert(self.out / "data.csv", structure, self.out, sdmx.Dataflow("X", "ODD", "1.0", "", ""))
+        self.assertEqual(
+            self.rows("observations"),
+            [("X:ODD", "7.a", "2024", 1.5, {"SERIES_KEY": "z"}), ("X:ODD", "7.a", "2025", 2.5, {"SERIES_KEY": "y"})],
+        )
+        self.assertEqual(self.rows("series"), [("X:ODD", "7.a", {"VALUE": "7", "E": "a"}, {"ATTRIBUTES": "x"})])
+
     def test_missing_dimension_stops(self):
         self.server.csv = "DATAFLOW,FREQ,TIME_PERIOD,OBS_VALUE\nX,A,2024,1\n"
         with self.assertRaisesRegex(ValueError, "AREA"):

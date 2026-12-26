@@ -228,7 +228,9 @@ def _map(columns: list[str]) -> str:
     if not columns:
         return "MAP {}::MAP(VARCHAR, VARCHAR)"
     entries = ", ".join(f"{{'k': {_quoted(c)}, 'v': {_identifier(c)}}}" for c in columns)
-    return f"map_from_entries(list_filter([{entries}], lambda e: e.v is not null and e.v <> ''))::MAP(VARCHAR, VARCHAR)"
+    # A column named like the lambda's parameter would hide it. SDMX IDs hold no space.
+    present = """lambda "map entry": "map entry".v is not null and "map entry".v <> ''"""
+    return f"map_from_entries(list_filter([{entries}], {present}))::MAP(VARCHAR, VARCHAR)"
 
 
 def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow) -> int:
@@ -266,13 +268,11 @@ def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow)
             con.execute(f"copy ({sql}) to {_quoted(str(out_dir / name))} (format parquet, compression zstd)")
 
         copy(
-            f"""select {dataflow} as dataflow, {key} as series_key, TIME_PERIOD as time_period, value, attributes
-            from (
-                select *, try_cast(OBS_VALUE as double) as value,
-                    {_map(observation_attributes)} as attributes
-                from rows
-            )
-            where value is not null
+            f"""select {dataflow} as dataflow, {key} as series_key, TIME_PERIOD as time_period,
+                try_cast(OBS_VALUE as double) as value,
+                {_map(observation_attributes)} as attributes
+            from rows
+            where try_cast(OBS_VALUE as double) is not null
             order by series_key, time_period""",
             "observations.parquet",
         )
