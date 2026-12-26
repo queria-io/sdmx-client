@@ -136,11 +136,13 @@ def structure(source: Source, flow: Dataflow) -> Structure:
         for scheme in root.iter(f"{STRUCTURE}ConceptScheme")
         for c in scheme.iter(f"{STRUCTURE}Concept")
     }
+    # The codes of a measure dimension are the concepts of a scheme.
     codelists = {
         (cl.get("agencyID"), cl.get("id"), cl.get("version")): {
-            c.get("id", ""): _name(c, source.language) for c in cl.iter(f"{STRUCTURE}Code")
+            c.get("id", ""): _name(c, source.language) for c in cl.iter(f"{STRUCTURE}{item}")
         }
-        for cl in root.iter(f"{STRUCTURE}Codelist")
+        for scheme, item in (("ConceptScheme", "Concept"), ("Codelist", "Code"))
+        for cl in root.iter(f"{STRUCTURE}{scheme}")
     }
 
     def concept_name(component: ET.Element) -> str:
@@ -161,7 +163,11 @@ def structure(source: Source, flow: Dataflow) -> Structure:
         return next((v for (a, i, _), v in codelists.items() if (a, i) == key[:2]), {})
 
     dims = sorted(
-        dsd.iterfind(f".//{STRUCTURE}DimensionList/{STRUCTURE}Dimension"),
+        (
+            d
+            for d in dsd.iterfind(f".//{STRUCTURE}DimensionList/*")
+            if d.tag in (f"{STRUCTURE}Dimension", f"{STRUCTURE}MeasureDimension")
+        ),
         key=lambda d: int(d.get("position") or 0),
     )
     time_dimensions = {d.get("id") for d in dsd.iter(f"{STRUCTURE}TimeDimension")}

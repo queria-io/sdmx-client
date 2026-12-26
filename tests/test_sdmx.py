@@ -88,6 +88,15 @@ class SdmxTest(unittest.TestCase):
         self.assertEqual(structure.series_attributes, ["UNIT"])
         self.assertEqual(structure.observation_attributes, ["STATUS", "NOTE"])
 
+    def test_measure_dimension(self):
+        measure = """<s:MeasureDimension id="MEASURE" position="3"><s:LocalRepresentation><s:Enumeration>
+          <Ref id="CS" agencyID="X" version="1.0"/></s:Enumeration></s:LocalRepresentation></s:MeasureDimension>"""
+        with patch(f"{__name__}.STRUCTURE", STRUCTURE.replace("<s:TimeDimension", measure + "<s:TimeDimension")):
+            (flow,) = sdmx.dataflows(self.source)
+            structure = sdmx.structure(self.source, flow)
+        self.assertEqual([d for d, _ in structure.dimensions], ["FREQ", "AREA", "MEASURE"])
+        self.assertEqual(structure.codes["MEASURE"], {"AREA": "Reference area"})
+
     def test_convert(self):
         self.assertEqual(self.convert(), 2)
         self.assertEqual(
