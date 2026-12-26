@@ -22,10 +22,11 @@ STRUCTURE = """<?xml version="1.0"?>
   <s:Code id="JPN"><c:Name xml:lang="en">Japan</c:Name></s:Code>
   <s:Code id="FRA"><c:Name xml:lang="en">France</c:Name></s:Code></s:Codelist></s:Codelists>
 <s:Concepts><s:ConceptScheme id="CS" agencyID="X" version="1.0">
-  <s:Concept id="AREA"><c:Name xml:lang="en">Reference area</c:Name></s:Concept></s:ConceptScheme></s:Concepts>
+  <s:Concept id="AREA"><c:Name xml:lang="en">Reference area</c:Name></s:Concept></s:ConceptScheme>
+  <s:ConceptScheme id="CS" agencyID="Y" version="1.0"><s:Concept id="AREA"><c:Name xml:lang="en">Floor area</c:Name></s:Concept></s:ConceptScheme></s:Concepts>
 <s:DataStructures><s:DataStructure id="DSD" agencyID="X" version="1.0"><s:DataStructureComponents>
   <s:DimensionList>
-    <s:Dimension id="AREA" position="2"><s:ConceptIdentity><Ref id="AREA" maintainableParentID="CS"/></s:ConceptIdentity>
+    <s:Dimension id="AREA" position="2"><s:ConceptIdentity><Ref id="AREA" maintainableParentID="CS" agencyID="X"/></s:ConceptIdentity>
       <s:LocalRepresentation><s:Enumeration><Ref id="CL_AREA" agencyID="X" version="1.0"/></s:Enumeration></s:LocalRepresentation></s:Dimension>
     <s:Dimension id="FREQ" position="1"/>
     <s:TimeDimension id="TIME_PERIOD" position="3"/></s:DimensionList>

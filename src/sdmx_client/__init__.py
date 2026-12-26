@@ -132,7 +132,7 @@ def structure(source: Source, flow: Dataflow) -> Structure:
     )
 
     concepts = {
-        (scheme.get("id"), c.get("id")): _name(c, source.language)
+        (scheme.get("agencyID"), scheme.get("id"), c.get("id")): _name(c, source.language)
         for scheme in root.iter(f"{STRUCTURE}ConceptScheme")
         for c in scheme.iter(f"{STRUCTURE}Concept")
     }
@@ -149,7 +149,7 @@ def structure(source: Source, flow: Dataflow) -> Structure:
         ref = _ref(component.find(f"{STRUCTURE}ConceptIdentity"))
         if ref is None:
             return ""
-        return concepts.get((ref.get("maintainableParentID"), ref.get("id")), "")
+        return concepts.get((ref.get("agencyID"), ref.get("maintainableParentID"), ref.get("id")), "")
 
     def codes_of(component: ET.Element) -> dict[str, str]:
         ref = _ref(component.find(f"{STRUCTURE}LocalRepresentation/{STRUCTURE}Enumeration"))
