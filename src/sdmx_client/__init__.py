@@ -304,7 +304,7 @@ def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow)
         )
         used = " union ".join(f"select {_quoted(d)} as dimension, {_identifier(d)} as code from rows" for d in dims)
         copy(
-            f"""select {dataflow} as dataflow, u.dimension, u.code, n.name
+            f"""select distinct {dataflow} as dataflow, u.dimension, u.code, n.name
             from ({used}) u left join names n using (dimension, code)
             where u.code is not null
             order by u.dimension, u.code""",

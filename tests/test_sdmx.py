@@ -114,6 +114,13 @@ class SdmxTest(unittest.TestCase):
         self.server.csv = HEADER + plain + 'X:PRICES(1.0),A,FRA,2025,2.5,IX,P,"a, b"\n'
         self.assertEqual(self.convert(), 30001)
 
+    def test_one_dimension_lists_each_code_once(self):
+        structure = sdmx.Structure([("AREA", "")], [], [], {"AREA": {"JPN": "Japan"}})
+        self.out.mkdir()
+        (self.out / "data.csv").write_text("AREA,TIME_PERIOD,OBS_VALUE\nJPN,2024,1\nJPN,2025,2\n")
+        sdmx.convert(self.out / "data.csv", structure, self.out, sdmx.Dataflow("X", "ONE", "1.0", "", ""))
+        self.assertEqual(self.rows("codes"), [("X:ONE", "AREA", "JPN", "Japan")])
+
     def test_truncated_row_is_fetched_again(self):
         self.server.truncated = [CSV[: CSV.index("2025")]]
         with patch("sdmx_client._http.time.sleep"), self.assertLogs("sdmx_client", "WARNING"):
