@@ -132,22 +132,24 @@ def structure(source: Source, flow: Dataflow) -> Structure:
     )
 
     concepts = {
-        (scheme.get("id"), c.get("id")): _name(c, source.language)
+        (scheme.get("agencyID"), scheme.get("id"), c.get("id")): _name(c, source.language)
         for scheme in root.iter(f"{STRUCTURE}ConceptScheme")
         for c in scheme.iter(f"{STRUCTURE}Concept")
     }
+    # The codes of a measure dimension are the concepts of a scheme.
     codelists = {
         (cl.get("agencyID"), cl.get("id"), cl.get("version")): {
-            c.get("id", ""): _name(c, source.language) for c in cl.iter(f"{STRUCTURE}Code")
+            c.get("id", ""): _name(c, source.language) for c in cl.iter(f"{STRUCTURE}{item}")
         }
-        for cl in root.iter(f"{STRUCTURE}Codelist")
+        for scheme, item in (("ConceptScheme", "Concept"), ("Codelist", "Code"))
+        for cl in root.iter(f"{STRUCTURE}{scheme}")
     }
 
     def concept_name(component: ET.Element) -> str:
         ref = _ref(component.find(f"{STRUCTURE}ConceptIdentity"))
         if ref is None:
             return ""
-        return concepts.get((ref.get("maintainableParentID"), ref.get("id")), "")
+        return concepts.get((ref.get("agencyID"), ref.get("maintainableParentID"), ref.get("id")), "")
 
     def codes_of(component: ET.Element) -> dict[str, str]:
         ref = _ref(component.find(f"{STRUCTURE}LocalRepresentation/{STRUCTURE}Enumeration"))
@@ -161,7 +163,11 @@ def structure(source: Source, flow: Dataflow) -> Structure:
         return next((v for (a, i, _), v in codelists.items() if (a, i) == key[:2]), {})
 
     dims = sorted(
-        dsd.iterfind(f".//{STRUCTURE}DimensionList/{STRUCTURE}Dimension"),
+        (
+            d
+            for d in dsd.iterfind(f".//{STRUCTURE}DimensionList/*")
+            if d.tag in (f"{STRUCTURE}Dimension", f"{STRUCTURE}MeasureDimension")
+        ),
         key=lambda d: int(d.get("position") or 0),
     )
     time_dimensions = {d.get("id") for d in dsd.iter(f"{STRUCTURE}TimeDimension")}
@@ -228,7 +234,9 @@ def _map(columns: list[str]) -> str:
     if not columns:
         return "MAP {}::MAP(VARCHAR, VARCHAR)"
     entries = ", ".join(f"{{'k': {_quoted(c)}, 'v': {_identifier(c)}}}" for c in columns)
-    return f"map_from_entries(list_filter([{entries}], lambda e: e.v is not null and e.v <> ''))::MAP(VARCHAR, VARCHAR)"
+    # A column named like the lambda's parameter would hide it. SDMX IDs hold no space.
+    present = """lambda "map entry": "map entry".v is not null and "map entry".v <> ''"""
+    return f"map_from_entries(list_filter([{entries}], {present}))::MAP(VARCHAR, VARCHAR)"
 
 
 def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow) -> int:
@@ -266,13 +274,11 @@ def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow)
             con.execute(f"copy ({sql}) to {_quoted(str(out_dir / name))} (format parquet, compression zstd)")
 
         copy(
-            f"""select {dataflow} as dataflow, {key} as series_key, TIME_PERIOD as time_period, value, attributes
-            from (
-                select *, try_cast(OBS_VALUE as double) as value,
-                    {_map(observation_attributes)} as attributes
-                from rows
-            )
-            where value is not null
+            f"""select {dataflow} as dataflow, {key} as series_key, TIME_PERIOD as time_period,
+                try_cast(OBS_VALUE as double) as value,
+                {_map(observation_attributes)} as attributes
+            from rows
+            where try_cast(OBS_VALUE as double) is not null
             order by series_key, time_period""",
             "observations.parquet",
         )
@@ -292,13 +298,12 @@ def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow)
         )
         copy(f"select {dataflow} as dataflow, * from dims order by position", "dimensions.parquet")
         con.execute("create table names (dimension varchar, code varchar, name varchar)")
-        con.executemany(
-            "insert into names values (?, ?, ?)",
-            [(d, c, n) for d, codes in structure.codes.items() for c, n in codes.items()],
-        )
+        names = [(d, c, n) for d, codes in structure.codes.items() for c, n in codes.items()]
+        if names:  # DuckDB refuses an empty list.
+            con.executemany("insert into names values (?, ?, ?)", names)
         used = " union ".join(f"select {_quoted(d)} as dimension, {_identifier(d)} as code from rows" for d in dims)
         copy(
-            f"""select {dataflow} as dataflow, u.dimension, u.code, n.name
+            f"""select distinct {dataflow} as dataflow, u.dimension, u.code, n.name
             from ({used}) u left join names n using (dimension, code)
             where u.code is not null
             order by u.dimension, u.code""",
