@@ -298,10 +298,9 @@ def convert(csv_path: Path, structure: Structure, out_dir: Path, flow: Dataflow)
         )
         copy(f"select {dataflow} as dataflow, * from dims order by position", "dimensions.parquet")
         con.execute("create table names (dimension varchar, code varchar, name varchar)")
-        con.executemany(
-            "insert into names values (?, ?, ?)",
-            [(d, c, n) for d, codes in structure.codes.items() for c, n in codes.items()],
-        )
+        names = [(d, c, n) for d, codes in structure.codes.items() for c, n in codes.items()]
+        if names:  # DuckDB refuses an empty list.
+            con.executemany("insert into names values (?, ?, ?)", names)
         used = " union ".join(f"select {_quoted(d)} as dimension, {_identifier(d)} as code from rows" for d in dims)
         copy(
             f"""select distinct {dataflow} as dataflow, u.dimension, u.code, n.name

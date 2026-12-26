@@ -126,6 +126,14 @@ class SdmxTest(unittest.TestCase):
         with patch("sdmx_client._http.time.sleep"), self.assertLogs("sdmx_client", "WARNING"):
             self.assertEqual(self.convert(), 2)
 
+    def test_dimensions_without_code_names(self):
+        structure = sdmx.Structure([("FREQ", ""), ("AREA", "")], [], [], {"FREQ": {}, "AREA": {}})
+        self.out.mkdir()
+        (self.out / "data.csv").write_text(CSV)
+        flow = sdmx.Dataflow("X", "PRICES", "1.0", "", "")
+        self.assertEqual(sdmx.convert(self.out / "data.csv", structure, self.out, flow), 2)
+        self.assertEqual(self.rows("codes"), [("X:PRICES", "AREA", "JPN", None), ("X:PRICES", "FREQ", "A", None)])
+
     def test_not_numeric_value_stops(self):
         self.server.csv = HEADER + "X:PRICES(1.0),A,JPN,2024,high,IX,A,\n"
         with self.assertRaisesRegex(ValueError, "not numeric"):
